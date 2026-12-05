@@ -41,7 +41,8 @@ def generate_launch_description():
         resource_path = models
 
     robot_description = ParameterValue(
-        Command(['xacro ', xacro_path, ' model:=', LaunchConfiguration('model')]), value_type=str)
+        Command(['xacro ', xacro_path, ' model:=', LaunchConfiguration('model'),
+                 ' score_lap:=', LaunchConfiguration('score_lap')]), value_type=str)
 
     gz_launch = os.path.join(
         get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')
@@ -61,6 +62,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('model', default_value='v1'),
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('score_lap', default_value='false'),
         SetEnvironmentVariable('IGN_GAZEBO_RESOURCE_PATH', resource_path),
         SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', resource_path),
         gz_sim,
@@ -93,6 +95,14 @@ def generate_launch_description():
             package='ros_gz_bridge',
             executable='parameter_bridge',
             parameters=[{'config_file': bridge_yaml}],
+            output='screen',
+        ),
+        Node(
+            package='ros_gz_bridge',
+            executable='parameter_bridge',
+            name='lap_pose_bridge',
+            arguments=['/track3/rover_pose@nav_msgs/msg/Odometry[ignition.msgs.Odometry'],
+            condition=IfCondition(LaunchConfiguration('score_lap')),
             output='screen',
         ),
         # Paarseus/IGVC_ROS2 localization.launch.py nodes, same names and remaps.

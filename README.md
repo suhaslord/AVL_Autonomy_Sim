@@ -37,12 +37,12 @@ cd /ws && colcon build --symlink-install && source install/setup.bash
 ros2 launch avl_description sim.launch.py            # headless:=true for no window
 ```
 
-Autonomous lap (second terminal, `./dev.sh shell`). It needs three packages that are not in this repo; build them in a separate workspace first:
+Autonomous lap (second terminal, `./dev.sh shell`). Build the external packages in a separate workspace first:
 
 | Package | Source |
 |---|---|
-| `avros_perception`, `avros_navigation` | `src/` of [Paarseus/IGVC_ROS2](https://github.com/Paarseus/IGVC_ROS2) |
-| `semantic_segmentation_layer` | [Paarseus/semantic_segmentation_layer](https://github.com/Paarseus/semantic_segmentation_layer), branch `avros-fixes` |
+| `avros_msgs`, `avros_perception`, `avros_navigation` | `src/` of [Paarseus/IGVC_ROS2](https://github.com/Paarseus/IGVC_ROS2), commit `654ad97` |
+| `semantic_segmentation_layer` | [Paarseus/semantic_segmentation_layer](https://github.com/Paarseus/semantic_segmentation_layer), branch `avros-fixes` (tested at `ffb3c7d`) |
 
 ```bash
 source /ws/install/setup.bash && source <external_ws>/install/setup.bash
@@ -50,6 +50,48 @@ ros2 launch avl_description nav_sim.launch.py        # mission:=false brings up 
 ```
 
 `mission_manager` starts 20 s after Nav2 and drives `config/igvc/waypoints_lap.yaml`. If Nav2 hangs while configuring, restart only `nav_sim.launch.py`.
+
+### Track 3 lap score
+
+Build the external packages together with `colcon build --symlink-install --base-paths`
+followed by the three named IGVC package directories and the semantic layer directory.
+Use `rosdep install --from-paths` with the same paths and `--ignore-src -y` before
+building if dependencies are missing. On a native Humble install, also install
+`ros-humble-nav2-bringup`, `ros-humble-nav2-route`, `ros-humble-robot-localization`,
+and `ros-humble-spatio-temporal-voxel-layer` for the sim and nav launches.
+
+With both workspaces built and sourced, run this from the repository root
+inside Ubuntu or the sim container:
+
+```bash
+python3 scripts/score_lap.py
+```
+
+The scorer starts a fresh server-only Gazebo session, waits for sensor feeds and
+active Nav2, and runs the existing 48-waypoint mission. It prints a JSON score
+and saves it as `score.json` beside the sim, navigation, and mission logs in
+the printed run directory. Failed, incomplete, or timed-out runs exit nonzero
+and print a partial report. A run also stops if the rover moves less than
+0.5 m from its last progress point for 120 simulation seconds.
+Use `--wall-timeout SECONDS` if rendering is slow.
+
+- **Checkpoints hit** counts waypoints the mission manager reached within its
+  acceptance radius or that Nav2 reported as successful. Missed checkpoint
+  numbers start at 1. A lap completes when the rover visits the four course
+  sections in order and reaches the final waypoint.
+- **Lane crossings** counts episodes where the Nav2 footprint overlaps white
+  paint in the course texture using Gazebo ground truth. Contacts separated by
+  0.15 seconds or less count as one episode. This includes touching the line.
+- **Closest barrel clearance** is the minimum planar gap between the same
+  footprint and the barrels' bounding circles, measured in meters. A zero
+  means the footprint reached a barrel's projected outline.
+- **Lap time** uses simulation seconds from the first waypoint request to the
+  mission's end. For unfinished runs it reports elapsed simulation time.
+
+The scorer defaults to software rendering on WSL to avoid a Fortress graphics
+crash. Allow more wall time than on a native Ubuntu GPU setup.
+The scorer uses OpenCV, NumPy, and PyYAML, which are also used by the
+external perception and mission packages.
 
 ## Repo map
 
