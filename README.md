@@ -37,7 +37,7 @@ cd /ws && colcon build --symlink-install && source install/setup.bash
 ros2 launch avl_description sim.launch.py            # headless:=true for no window
 ```
 
-Autonomous lap (second terminal, `./dev.sh shell`). Build the external packages in a separate workspace first:
+For an autonomous lap, build these packages in a separate workspace:
 
 | Package | Source |
 |---|---|
@@ -51,47 +51,39 @@ ros2 launch avl_description nav_sim.launch.py        # mission:=false brings up 
 
 `mission_manager` starts 20 s after Nav2 and drives `config/igvc/waypoints_lap.yaml`. If Nav2 hangs while configuring, restart only `nav_sim.launch.py`.
 
-### Track 3 lap score
+### Score a lap
 
-Build the external packages together with `colcon build --symlink-install --base-paths`
-followed by the three named IGVC package directories and the semantic layer directory.
-Use `rosdep install --from-paths` with the same paths and `--ignore-src -y` before
-building if dependencies are missing. On a native Humble install, also install
-`ros-humble-nav2-bringup`, `ros-humble-nav2-route`, `ros-humble-robot-localization`,
-and `ros-humble-spatio-temporal-voxel-layer` for the sim and nav launches.
-
-With both workspaces built and sourced, run this from the repository root
-inside Ubuntu or the sim container:
+Source both workspaces and run this from the repo root in Ubuntu or the sim
+container. The script starts its own Gazebo and Nav2 sessions.
 
 ```bash
 python3 scripts/score_lap.py
 ```
 
-The scorer starts a fresh server-only Gazebo session, waits for sensor feeds and
-active Nav2, and runs the existing 48-waypoint mission. It prints a JSON score
-and saves it as `score.json` beside the sim, navigation, and mission logs in
-the printed run directory. Failed, incomplete, or timed-out runs exit nonzero
-and print a partial report. A run also stops if the rover moves less than
-0.5 m from its last progress point for 120 simulation seconds.
-Use `--wall-timeout SECONDS` if rendering is slow.
+The script prints the score and saves `score.json` with the Gazebo, Nav2, and
+mission logs in the run folder it prints at startup.
 
-- **Checkpoints hit** counts waypoints the mission manager reached within its
-  acceptance radius or that Nav2 reported as successful. Missed checkpoint
-  numbers start at 1. A lap completes when the rover visits the four course
-  sections in order and reaches the final waypoint.
-- **Lane crossings** counts episodes where the Nav2 footprint overlaps white
-  paint in the course texture using Gazebo ground truth. Contacts separated by
-  0.15 seconds or less count as one episode. This includes touching the line.
-- **Closest barrel clearance** is the minimum planar gap between the same
-  footprint and the barrels' bounding circles, measured in meters. A zero
-  means the footprint reached a barrel's projected outline.
-- **Lap time** uses simulation seconds from the first waypoint request to the
-  mission's end. For unfinished runs it reports elapsed simulation time.
+- **Checkpoints hit** counts reached waypoints out of 48. The missed list starts
+  at checkpoint 1. For a complete lap, Marvin must pass all four course
+  sections in order and reach the finish.
+- **Lane crossings** counts each time Marvin's Nav2 footprint touches the
+  painted line in Gazebo. Touches within 0.15 sim seconds count together.
+- **Closest barrel clearance** estimates the smallest gap between the footprint
+  and a barrel's bounding circle. Zero means their outlines touch or overlap.
+- **Lap time** is in sim seconds, starting at the first waypoint request.
 
-The scorer defaults to software rendering on WSL to avoid a Fortress graphics
-crash. Allow more wall time than on a native Ubuntu GPU setup.
-The scorer uses OpenCV, NumPy, and PyYAML, which are also used by the
-external perception and mission packages.
+An incomplete run still saves a partial score and exits with a nonzero code.
+The stall check stops the run after 120 sim seconds without a 0.5 m move.
+WSL uses software rendering to avoid a Fortress graphics crash. Use
+`--wall-timeout SECONDS` to give a slow run more wall time.
+
+If you're setting up the external workspace, pass the four package paths above
+to `rosdep install --from-paths` with `--ignore-src -y`, then pass the same
+paths to `colcon build --symlink-install --base-paths`. On native Humble, also
+install `ros-humble-nav2-bringup`, `ros-humble-nav2-route`,
+`ros-humble-robot-localization`, and `ros-humble-spatio-temporal-voxel-layer`.
+The scorer uses the same OpenCV, NumPy, and PyYAML dependencies as the
+perception and mission packages.
 
 ## Repo map
 

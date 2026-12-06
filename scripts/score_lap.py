@@ -132,7 +132,7 @@ class LapScore(Node):
             index = int(match[1])
             self.sent.add(index)
             self.last_goal_wall = time.monotonic()
-            print(f'Checkpoint {index + 1}/{self.total}', flush=True)
+            print(f'Heading to checkpoint {index + 1}/{self.total}', flush=True)
             if index == 0 and self.started is None:
                 self.started = self.stamp
         elif match := re.match(r'wp(\d+) (?:reached \(dist=|result: SUCCEEDED$)', msg.msg):
@@ -142,7 +142,7 @@ class LapScore(Node):
         elif match := re.match(r'wp(\d+) REJECTED', msg.msg):
             self.error = f'Nav2 rejected checkpoint {int(match[1]) + 1}'
         elif 'waypoints reached' in msg.msg and 'mission complete' in msg.msg:
-            # Upstream prints the same completion line even after a skip.
+            # The mission manager says "complete" even when it skips a waypoint.
             self.ended = self.stamp
 
     def on_pose(self, msg):
@@ -288,7 +288,7 @@ def main():
     parser.add_argument('--wall-timeout', type=positive_seconds, default=2400)
     args = parser.parse_args()
     output = Path(tempfile.mkdtemp(prefix='marvin-lap-'))
-    print(f'Run files: {output}', flush=True)
+    print(f'Saving score and logs to {output}', flush=True)
 
     # Keep the launch, bridge and score on one isolated local simulation.
     env = os.environ.copy()
